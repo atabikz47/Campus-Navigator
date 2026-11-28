@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.visiospark.campus_navigator"
-    compileSdk = flutter.compileSdkVersion
+    // Plugins (flutter_local_notifications) compile against SDK 37, published as 37.0.
+    compileSdk { version = release(37) { minorApiLevel = 0 } }
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
