@@ -2,6 +2,7 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'assistant.dart';
 import 'notification_service.dart';
 import 'screens/auth_screen.dart';
 import 'screens/user/announcements_screen.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
   }
   await Backend.init();
   await NotificationService.init();
+  await AiRules.load();
 
   final container = ProviderContainer();
   NotificationService.onTap = (payload) => _openFromNotification(container, payload);
@@ -54,3 +56,4 @@ class CampusNavigatorApp extends StatelessWidget {
     );
   }
 }
+

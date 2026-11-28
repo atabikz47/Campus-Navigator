@@ -30,7 +30,7 @@ Future<String> groqChat(List<Map<String, String>> messages,
     throw GroqException('The assistant is not set up yet. Add GROQ_API_KEY to the .env file and restart the app.');
   }
   try {
-    final res = await http
+    Future<http.Response> post() => http
         .post(
           Uri.parse(_url),
           headers: {'Authorization': 'Bearer $key', 'Content-Type': 'application/json'},
@@ -42,6 +42,17 @@ Future<String> groqChat(List<Map<String, String>> messages,
           }),
         )
         .timeout(const Duration(seconds: 30));
+
+    var res = await post();
+    // Free Groq plans allow about 8,000 tokens a minute. When the limit is hit,
+    // wait the time Groq asks for (if short) and try once more.
+    if (res.statusCode == 429) {
+      final wait = double.tryParse(res.headers['retry-after'] ?? '') ?? 4;
+      if (wait <= 12) {
+        await Future<void>.delayed(Duration(milliseconds: (wait * 1000).ceil() + 300));
+        res = await post();
+      }
+    }
     if (res.statusCode == 401) {
       throw GroqException('The Groq API key was rejected. Check GROQ_API_KEY in .env.');
     }
@@ -49,7 +60,7 @@ Future<String> groqChat(List<Map<String, String>> messages,
       throw GroqException('The AI model "$_model" is no longer available on Groq. Set GROQ_MODEL in .env to a current model.');
     }
     if (res.statusCode == 429) {
-      throw GroqException('The assistant is getting too many requests. Wait a few seconds and try again.');
+      throw GroqException('The assistant is busy right now. Wait about half a minute and try again.');
     }
     if (res.statusCode != 200) {
       throw GroqException('The assistant is unavailable right now (error ${res.statusCode}).');

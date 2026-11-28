@@ -40,11 +40,24 @@ const sampleCampus = <String, List<List<Object>>>{
     ['Old Cafe', 'Student Area', 'Ground Floor', 'Cafe', 'Food and tea. Open 08:00 to 17:00.', 33.650976, 73.155126],
     ['Allied Bank', 'Bank Square', 'Ground Floor', 'ABL', 'Bank branch with ATM.', 33.649119, 73.155178],
   ],
+  // From the Junaid Zaidi Library floor plan (library.comsats.edu.pk/floor-plan.aspx).
+  // All share the library building's position; the floor tells them apart.
+  'Library': [
+    ['Junaid Zaidi Library', 'Junaid Zaidi Library', 'Ground Floor', 'JZL', 'Main entrance. Circulation counter with RFID self check-in and check-out, book drop box and catalogue terminals. Lift and washrooms on every floor.', 33.649305, 73.154567],
+    ['PhD Research Lab', 'Junaid Zaidi Library', '1st Floor', 'PhD Lab', 'Research lab for PhD scholars. Group discussion rooms and octagon carrels with computers on the same floor.', 33.649305, 73.154567],
+    ['Library Group Study Room', 'Junaid Zaidi Library', '2nd Floor', 'Study', 'Group study room, research cubicles with computers and a reading corner.', 33.649305, 73.154567],
+    ['Library Conference Room', 'Junaid Zaidi Library', 'Basement', 'Conf', 'Conference room, video conferencing room and group discussion room.', 33.649305, 73.154567],
+    ['China Study Center', 'Junaid Zaidi Library', 'Basement', 'CSC', 'China study center, next to the Thai, Japan, Azerbaijan and German corners and the art gallery.', 33.649305, 73.154567],
+    ['Library Coffee Shop', 'Junaid Zaidi Library', 'Basement', 'Coffee', 'Coffee shop in the library basement.', 33.649305, 73.154567],
+    ['Library IT Support', 'Junaid Zaidi Library', 'Basement', 'IT', 'IT support section and books technical section.', 33.649305, 73.154567],
+  ],
 };
 
 /// Sample route: gate, central junction, then along to the destination.
-List<LatLng> sampleRoute(LatLng dest) =>
-    [campusGate, campusCenter, LatLng(dest.latitude, campusCenter.longitude)];
+/// Places right next to the gate get a direct route.
+List<LatLng> sampleRoute(LatLng dest) => const Distance()(campusGate, dest) < 150
+    ? [campusGate]
+    : [campusGate, campusCenter, LatLng(dest.latitude, campusCenter.longitude)];
 
 /// Reads .env once and exposes the Supabase client (null in demo mode).
 class Backend {
