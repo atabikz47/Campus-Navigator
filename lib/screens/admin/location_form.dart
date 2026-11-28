@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../campuses.dart';
 import '../../models.dart';
 import '../../store.dart';
 import '../../widgets.dart';
@@ -60,7 +61,7 @@ class _LocationFormScreenState extends ConsumerState<LocationFormScreen> {
   Future<void> _pickOnMap() async {
     final p = await Navigator.push<LatLng>(
       context,
-      MaterialPageRoute(builder: (_) => MapPickerScreen(initial: _pos ?? campusCenter)),
+      MaterialPageRoute(builder: (_) => MapPickerScreen(initial: _pos ?? ref.read(currentCampusProvider).center)),
     );
     if (p != null) setState(() => _pos = p);
   }
@@ -82,8 +83,12 @@ class _LocationFormScreenState extends ConsumerState<LocationFormScreen> {
         room: _room.text.trim(),
         description: _desc.text.trim(),
         position: _pos!,
+        // A new pin, or one the admin moved, counts as surveyed.
+        verified: widget.existing == null ||
+            widget.existing!.verified ||
+            _pos != widget.existing!.position,
       );
-      final id = await ref.read(campusProvider.notifier).saveLocation(loc, existingId: widget.existing?.id);
+      final id = await ref.read(campusDataProvider.notifier).saveLocation(loc, existingId: widget.existing?.id);
       if (!mounted) return;
       if (thenRoute) {
         final saved = ref.read(campusProvider).locations.firstWhere((l) => l.id == id);
@@ -274,4 +279,6 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     );
   }
 }
+
+
 

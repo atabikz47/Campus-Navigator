@@ -2,6 +2,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth.dart';
+import '../../campus_picker.dart';
+import '../../campuses.dart';
 import '../../models.dart';
 import '../../store.dart';
 import '../../theme.dart';
@@ -18,7 +20,7 @@ class AdminHome extends ConsumerStatefulWidget {
 
 class _AdminHomeState extends ConsumerState<AdminHome> {
   CampusState get store => ref.read(campusProvider);
-  CampusNotifier get notifier => ref.read(campusProvider.notifier);
+  CampusNotifier get notifier => ref.read(campusDataProvider.notifier);
   int _tab = 0;
 
   // ------------------------------------------------------------ actions
@@ -275,7 +277,9 @@ class _AdminHomeState extends ConsumerState<AdminHome> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+                const CampusSwitcher(),
+                const SizedBox(height: 14),
                 Text(title, style: AppTheme.display(34, color: Colors.white)),
                 const SizedBox(height: 2),
                 Text(subtitle, style: TextStyle(fontSize: 15, color: Colors.white.withValues(alpha: 0.75))),
@@ -295,7 +299,7 @@ class _AdminHomeState extends ConsumerState<AdminHome> {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _header('Dashboard', campusName),
+          _header('Dashboard', ref.watch(currentCampusProvider).fullName),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: Row(
@@ -618,3 +622,5 @@ class _RouteStatus extends StatelessWidget {
         ],
       );
 }
+
+

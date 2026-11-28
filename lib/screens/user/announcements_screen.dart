@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models.dart';
@@ -21,7 +21,7 @@ class AnnouncementsScreen extends ConsumerWidget {
               message: 'Campus news from the admin office will appear here.',
             )
           : RefreshIndicator(
-              onRefresh: ref.read(campusProvider.notifier).refresh,
+              onRefresh: ref.read(campusDataProvider.notifier).refresh,
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: list.length,
@@ -100,3 +100,4 @@ class AnnouncementCard extends StatelessWidget {
     );
   }
 }
+

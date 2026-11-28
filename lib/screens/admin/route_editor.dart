@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../campuses.dart';
 import '../../models.dart';
 import '../../store.dart';
 import '../../theme.dart';
@@ -48,7 +49,7 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ref.read(campusProvider.notifier).saveRoute(widget.location.id, _points);
+      await ref.read(campusDataProvider.notifier).saveRoute(widget.location.id, _points);
       if (!mounted) return;
       _dirty = false;
       toast(context, 'Route saved');
@@ -95,7 +96,7 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
                         routeLine(line),
                       ]),
                       MarkerLayer(markers: [
-                        pin(campusGate, AppTheme.you, Icons.door_front_door, size: 32),
+                        pin(ref.watch(currentCampusProvider).gate, AppTheme.you, Icons.door_front_door, size: 32),
                         for (final p in _points) dot(p, AppTheme.accent),
                         pin(dest, AppTheme.destination, Icons.location_on_rounded),
                       ]),
@@ -109,7 +110,7 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
                       child: Padding(
                         padding: EdgeInsets.all(10),
                         child: Text(
-                          'Tap the map to add waypoints, starting from the Main Gate (blue).',
+                          'Tap the map to add waypoints, starting from the campus gate (blue).',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13),
                         ),
@@ -172,5 +173,7 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
     );
   }
 }
+
+
 
 

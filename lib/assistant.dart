@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'campuses.dart';
 import 'groq.dart';
 import 'models.dart';
 import 'store.dart';
@@ -63,6 +64,7 @@ String _campusData(CampusState c, {bool withIds = false, Map<String, double>? di
       b.writeln('- ${withIds ? '[id=${l.id}] ' : ''}${_clean(l.name)} | ${_clean(l.place)}'
           '${l.description.isEmpty ? '' : ' | ${_clean(l.description)}'}'
           '${c.hasRoute(l.id) ? ' | route recorded' : ' | no route recorded'}'
+          '${l.verified ? '' : ' | exact spot not surveyed yet, the map pin is approximate (say so)'}'
           '${d == null ? '' : ' | ${d.round()} m from the user'}');
     }
   }
@@ -115,8 +117,9 @@ class AssistantNotifier extends Notifier<AssistantState> {
   /// or from the Main Gate when there is no GPS.
   Future<(Map<String, double>, String)?> _distancesFor(String q) async {
     if (!_nearWords.hasMatch(q)) return null;
-    var from = campusGate;
-    var label = 'the Main Gate, because the user\'s location is unavailable (say so in the reply)';
+    final campusInfo = ref.read(currentCampusProvider);
+    var from = campusInfo.gate;
+    var label = 'the ${campusInfo.gateLabel}, because the user\'s location is unavailable (say so in the reply)';
     try {
       from = await currentPositionQuick();
       label = 'the user\'s current GPS position';
@@ -129,7 +132,8 @@ class AssistantNotifier extends Notifier<AssistantState> {
   String _systemPrompt(CampusState campus, (Map<String, double>, String)? near) =>
       '${AiRules.text}\n\n'
       '# TASK FOR THIS CONVERSATION\n'
-      'You are answering inside the Campus Navigator chat for $campusName.\n'
+      'You are answering inside the Campus Navigator chat for ${ref.read(currentCampusProvider).fullName}. '
+      'Only places at this campus are in the data. If the user asks about another COMSATS campus, tell them to switch campus with the campus button at the top of the home screen.\n'
       '${near == null ? '' : 'Distances in the data are measured from ${near.$2}. Use them to pick the nearest place.\n'}'
       'Respond with JSON only, in this exact shape: {"reply":"<your answer to the user>","location_ids":["<id>", ...]}\n'
       '- location_ids: ids from the campus data of the places your reply is about, most relevant first, at most 3. '
@@ -271,4 +275,5 @@ final routeExplanationProvider =
   ]);
   return _guardOutput(text);
 });
+
 

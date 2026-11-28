@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../assistant.dart';
+import '../../campuses.dart';
 import '../../groq.dart';
 import '../../models.dart';
 import '../../notification_service.dart';
@@ -35,8 +36,8 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
   bool _mapReady = false;
 
   // Planning
-  LatLng _start = campusGate;
-  String _startLabel = 'Main Gate';
+  late LatLng _start = ref.read(currentCampusProvider).gate;
+  late String _startLabel = ref.read(currentCampusProvider).gateLabel;
   bool _picking = false;
   bool _locating = false;
 
@@ -76,7 +77,7 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
     try {
       final p = await currentPosition();
       if (!mounted || _live) return;
-      if (_distance(p, campusCenter) < 1500) _setStart(p, 'My current location');
+      if (_distance(p, ref.read(currentCampusProvider).center) < 1500) _setStart(p, 'My current location');
     } catch (_) {
       // No GPS: keep the Main Gate.
     }
@@ -138,8 +139,8 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
                 child: Text('Start from', style: AppTheme.display(26)),
               ),
               _startOption(ctx, Icons.my_location_rounded, 'My current location', 'Uses your phone GPS', _useGps),
-              _startOption(ctx, Icons.door_front_door_outlined, 'Main Gate', 'Campus entrance',
-                  () => _setStart(campusGate, 'Main Gate')),
+              _startOption(ctx, Icons.door_front_door_outlined, ref.read(currentCampusProvider).gateLabel, 'Campus entrance',
+                  () => _setStart(ref.read(currentCampusProvider).gate, ref.read(currentCampusProvider).gateLabel)),
               _startOption(ctx, Icons.touch_app_outlined, 'Point on the map', 'Tap anywhere on the map',
                   () => setState(() => _picking = true)),
               const Padding(
@@ -486,7 +487,12 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
                 ('Distance', formatDistance(total)),
                 ('Estimated time', '${walkingTime(total)} walking'),
               ]),
-              if (!_hasRecordedRoute)
+              if (!dest.verified)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: UnsurveyedNotice(),
+                )
+              else if (!_hasRecordedRoute)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('No walking route recorded yet, so this is a direct line.',
@@ -790,3 +796,4 @@ class _StepRow extends StatelessWidget {
     );
   }
 }
+

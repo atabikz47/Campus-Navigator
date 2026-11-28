@@ -33,7 +33,7 @@ void _openFromNotification(ProviderContainer container, String payload) {
   final nav = navigatorKey.currentState;
   if (nav == null) return;
   if (payload.startsWith('location:')) {
-    final loc = container.read(campusProvider).locationById(payload.substring('location:'.length));
+    final loc = container.read(campusDataProvider).locationById(payload.substring('location:'.length));
     if (loc != null) {
       nav.push(MaterialPageRoute(builder: (_) => LocationDetailsScreen(location: loc)));
     }
@@ -56,4 +56,5 @@ class CampusNavigatorApp extends StatelessWidget {
     );
   }
 }
+
 

@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../assistant.dart';
 import '../../auth.dart';
+import '../../campus_picker.dart';
+import '../../campuses.dart';
 import '../../groq.dart';
 import '../../mic_button.dart';
 import '../../models.dart';
@@ -30,7 +32,7 @@ class _UserHomeState extends ConsumerState<UserHome> {
   String _query = '';
   String? _aiQuery;
 
-  Future<void> _refresh() => ref.read(campusProvider.notifier).refresh();
+  Future<void> _refresh() => ref.read(campusDataProvider.notifier).refresh();
 
   @override
   void dispose() {
@@ -127,8 +129,12 @@ class _UserHomeState extends ConsumerState<UserHome> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    const CampusSwitcher(),
+                    const SizedBox(height: 14),
                     Text(
-                      name == null ? 'Welcome to $campusName' : 'Hi $name, welcome to $campusName',
+                      name == null
+                          ? 'Welcome to ${ref.watch(currentCampusProvider).fullName}'
+                          : 'Hi $name, welcome to ${ref.watch(currentCampusProvider).fullName}',
                       style: TextStyle(fontSize: 15, color: Colors.white.withValues(alpha: 0.75)),
                     ),
                     const SizedBox(height: 4),
@@ -206,7 +212,7 @@ class _UserHomeState extends ConsumerState<UserHome> {
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-        sliver: SliverToBoxAdapter(child: _CurrentLocationCard(store: store)),
+        sliver: SliverToBoxAdapter(child: _CurrentLocationCard(store: store, campus: ref.watch(currentCampusProvider))),
       ),
       if (store.announcements.isNotEmpty)
         SliverPadding(
@@ -336,7 +342,8 @@ Widget locationSliver(BuildContext context, CampusState store, List<CampusLocati
 /// "You are near Computer Lab 2": GPS position matched to the closest place.
 class _CurrentLocationCard extends StatefulWidget {
   final CampusState store;
-  const _CurrentLocationCard({required this.store});
+  final Campus campus;
+  const _CurrentLocationCard({required this.store, required this.campus});
 
   @override
   State<_CurrentLocationCard> createState() => _CurrentLocationCardState();
@@ -373,9 +380,9 @@ class _CurrentLocationCardState extends State<_CurrentLocationCard> {
     } else if (_me != null) {
       final n = nearestLocation(_me!, widget.store.locations);
       if (n == null || n.$2 > 1500) {
-        final d = const Distance()(_me!, campusCenter);
+        final d = const Distance()(_me!, widget.campus.center);
         title = 'You are off campus';
-        subtitle = '${formatDistance(d)} from $campusName';
+        subtitle = '${formatDistance(d)} from ${widget.campus.fullName}';
       } else {
         near = n.$1;
         title = 'Near ${n.$1.name}';
@@ -597,3 +604,5 @@ class SectionLocationsScreen extends ConsumerWidget {
     );
   }
 }
+
+

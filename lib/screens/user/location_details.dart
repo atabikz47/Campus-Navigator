@@ -87,7 +87,10 @@ class LocationDetailsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (!hasRoute) ...[
+                if (!location.verified) ...[
+                  const SizedBox(height: 12),
+                  const UnsurveyedNotice(),
+                ] else if (!hasRoute) ...[
                   const SizedBox(height: 10),
                   const Text('No walking route recorded yet, so navigation shows a direct line.',
                       style: TextStyle(fontSize: 13, color: AppTheme.muted)),

@@ -202,6 +202,34 @@ class GoogleSignInButton extends StatelessWidget {
   }
 }
 
+/// Shown for places whose exact spot has not been surveyed yet.
+class UnsurveyedNotice extends StatelessWidget {
+  const UnsurveyedNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF4E0),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'The exact spot of this place has not been surveyed yet. The map pin shows the campus centre, '
+                'so use the building and floor above, or ask at the campus gate.',
+                style: TextStyle(color: Color(0xFF7C3A00), fontSize: 14, height: 1.35),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
 /// Explains an empty or failed screen and what to do next.
 class EmptyState extends StatelessWidget {
   final IconData icon;

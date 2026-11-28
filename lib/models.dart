@@ -3,10 +3,14 @@ import 'package:latlong2/latlong.dart';
 class Section {
   final String id;
   final String name;
-  const Section({required this.id, required this.name});
+  final String campus; // campus id, e.g. 'isb' or 'wah'
+  const Section({required this.id, required this.name, this.campus = 'isb'});
 
-  factory Section.fromMap(Map<String, dynamic> m) =>
-      Section(id: m['id'].toString(), name: m['name'] as String);
+  factory Section.fromMap(Map<String, dynamic> m) => Section(
+        id: m['id'].toString(),
+        name: m['name'] as String,
+        campus: (m['campus'] ?? 'isb') as String,
+      );
 }
 
 class CampusLocation {
@@ -19,6 +23,10 @@ class CampusLocation {
   final String description;
   final LatLng position;
 
+  /// False when the map pin has not been surveyed yet (it sits at the
+  /// campus centre). Becomes true when an admin places it on the map.
+  final bool verified;
+
   const CampusLocation({
     required this.id,
     required this.sectionId,
@@ -28,6 +36,7 @@ class CampusLocation {
     required this.room,
     required this.description,
     required this.position,
+    this.verified = true,
   });
 
   factory CampusLocation.fromMap(Map<String, dynamic> m) => CampusLocation(
@@ -39,6 +48,7 @@ class CampusLocation {
         room: (m['room'] ?? '') as String,
         description: (m['description'] ?? '') as String,
         position: LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble()),
+        verified: (m['verified'] ?? true) as bool,
       );
 
   Map<String, dynamic> toMap() => {
@@ -50,6 +60,7 @@ class CampusLocation {
         'description': description,
         'lat': position.latitude,
         'lng': position.longitude,
+        'verified': verified,
       };
 
   /// "Block A, Floor 1, A-101"
@@ -66,12 +77,20 @@ class Announcement {
   final String title;
   final String body;
   final DateTime createdAt;
-  const Announcement({required this.id, required this.title, required this.body, required this.createdAt});
+  final String? campus; // null = all campuses
+  const Announcement({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    this.campus,
+  });
 
   factory Announcement.fromMap(Map<String, dynamic> m) => Announcement(
         id: m['id'].toString(),
         title: m['title'] as String,
         body: (m['body'] ?? '') as String,
+        campus: m['campus'] as String?,
         createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       );
 }
@@ -82,12 +101,14 @@ class Activity {
   final String entity; // section | location | route
   final String name;
   final String? locationId;
+  final String? campus;
   final DateTime createdAt;
   const Activity({
     required this.kind,
     required this.entity,
     required this.name,
     this.locationId,
+    this.campus,
     required this.createdAt,
   });
 
@@ -96,6 +117,7 @@ class Activity {
         entity: m['entity'] as String,
         name: m['name'] as String,
         locationId: m['location_id']?.toString(),
+        campus: m['campus'] as String?,
         createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
       );
 

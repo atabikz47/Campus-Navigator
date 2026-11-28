@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth.dart';
@@ -104,7 +104,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           Text(AppTheme.tagline, style: AppTheme.display(24, color: AppTheme.accent, weight: FontWeight.w600)),
                           const SizedBox(height: 8),
                           Text(
-                            'Classrooms, exam halls, teachers\' offices and labs at $campusName, with walking directions.',
+                            'Classrooms, exam halls, offices and labs at COMSATS Islamabad and Wah campuses, with walking directions.',
                             style: TextStyle(
                                 fontSize: 16, height: 1.35, color: Colors.white.withValues(alpha: 0.75)),
                           ),
@@ -241,3 +241,4 @@ class _Notice extends StatelessWidget {
     );
   }
 }
+
