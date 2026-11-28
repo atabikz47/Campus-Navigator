@@ -13,7 +13,14 @@ class GroqException implements Exception {
 }
 
 const _url = 'https://api.groq.com/openai/v1/chat/completions';
-const _model = 'llama-3.3-70b-versatile';
+
+/// Default model; set GROQ_MODEL in .env to switch without a code change.
+const _defaultModel = 'openai/gpt-oss-120b';
+
+String get _model {
+  final m = Backend.env('GROQ_MODEL').trim();
+  return m.isEmpty ? _defaultModel : m;
+}
 
 /// Single entry point for every AI feature (chat, search, route explanation).
 Future<String> groqChat(List<Map<String, String>> messages,
@@ -37,6 +44,12 @@ Future<String> groqChat(List<Map<String, String>> messages,
         .timeout(const Duration(seconds: 30));
     if (res.statusCode == 401) {
       throw GroqException('The Groq API key was rejected. Check GROQ_API_KEY in .env.');
+    }
+    if (res.statusCode == 404) {
+      throw GroqException('The AI model "$_model" is no longer available on Groq. Set GROQ_MODEL in .env to a current model.');
+    }
+    if (res.statusCode == 429) {
+      throw GroqException('The assistant is getting too many requests. Wait a few seconds and try again.');
     }
     if (res.statusCode != 200) {
       throw GroqException('The assistant is unavailable right now (error ${res.statusCode}).');

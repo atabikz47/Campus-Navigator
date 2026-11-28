@@ -1,4 +1,4 @@
-# Campus Navigator
+﻿# Campus Navigator
 
 Helps students and visitors find campus locations such as lecture rooms, examination halls, teachers' offices and labs, then guides them there on a map.
 
@@ -66,6 +66,7 @@ supabase/
    | `SUPABASE_URL` | Supabase dashboard > Project Settings > API |
    | `SUPABASE_ANON_KEY` | Same page, the publishable key |
    | `GROQ_API_KEY` | https://console.groq.com/keys |
+   | `GROQ_MODEL` | Optional. Defaults to `openai/gpt-oss-120b` |
 
    Leave the Supabase values blank to run in demo mode with sample data
    (admin `admin@campus.edu` / `admin123`, user `user@campus.edu` / `user123`).
@@ -90,3 +91,4 @@ supabase/
 - `.env` is git-ignored. The Groq key is bundled into the app, which is fine for a demo but should move behind a server for production.
 - Google sign-in needs the Google provider enabled in Supabase and the redirect URL `io.supabase.campusnavigator://login-callback/`.
 - Sample coordinates are placeholders; re-pick locations and routes for your real campus in the admin screens.
+
