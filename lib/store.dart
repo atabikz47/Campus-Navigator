@@ -3,15 +3,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth.dart';
 import 'models.dart';
 import 'notification_service.dart';
 
-/// The campus main gate: default starting point for visitors.
-const campusGate = LatLng(31.52040, 74.35870);
-const campusCenter = LatLng(31.52085, 74.35910);
+const campusName = 'COMSATS Islamabad Campus';
 
-const demoEmail = 'admin@campus.edu';
-const demoPassword = 'admin123';
+/// Default starting point for visitors. Approximate: move it to the real
+/// gate once confirmed on campus.
+const campusGate = LatLng(33.64890, 73.15480);
+
+/// Central walkway junction the sample routes pass through.
+const campusCenter = LatLng(33.65000, 73.15550);
+
+/// Sample campus: places taken from OpenStreetMap for COMSATS Islamabad.
+/// Teacher names, floors and room numbers are placeholders.
+/// Row: name, building, floor, room, description, lat, lng.
+const sampleCampus = <String, List<List<Object>>>{
+  'Lecture Rooms': [
+    ['Classroom 108', 'Engineering Block', 'Ground Floor', '108', 'Lecture room next to the RF Research Lab.', 33.651159, 73.156535],
+    ['Lecture Room AB2-201', 'Academic Block 2 (AB-2)', 'Floor 2', '201', 'Seats 60. Multimedia projector.', 33.650025, 73.155667],
+  ],
+  'Examination Halls': [
+    ['Examination Hall 1', 'Academic Block 2 (AB-2)', 'Ground Floor', 'EH-1', 'Main hall for mid-term and final exams.', 33.650232, 73.156068],
+    ['Examination Hall 2', 'Physics Block', 'Floor 1', 'EH-2', 'Quizzes and computer-based tests.', 33.650824, 73.155784],
+  ],
+  "Teachers' Offices": [
+    ["Dr. Ayesha Khan's Office", 'Academic Block 2 (AB-2)', 'Floor 1', 'F-112', 'Computer Science faculty. Office hours 10:00 to 12:00.', 33.650274, 73.155811],
+    ["Prof. Bilal Ahmed's Office", 'Physics Block', 'Floor 1', 'F-105', 'Computer Engineering faculty.', 33.650616, 73.155953],
+  ],
+  'Labs': [
+    ['Computer Lab 2', 'Academic Block 2 (AB-2)', 'Floor 2', 'Lab-2', '40 workstations for programming courses.', 33.650041, 73.155580],
+    ['RF Research Lab', 'Engineering Block', 'Ground Floor', 'RF-1', 'Radio frequency and microwave research.', 33.651138, 73.156428],
+  ],
+  'Facilities': [
+    ['Old Cafe', 'Student Area', 'Ground Floor', 'Cafe', 'Food and tea. Open 08:00 to 17:00.', 33.650976, 73.155126],
+    ['Allied Bank', 'Bank Square', 'Ground Floor', 'ABL', 'Bank branch with ATM.', 33.649119, 73.155178],
+  ],
+};
+
+/// Sample route: gate, central junction, then along to the destination.
+List<LatLng> sampleRoute(LatLng dest) =>
+    [campusGate, campusCenter, LatLng(dest.latitude, campusCenter.longitude)];
 
 /// Reads .env once and exposes the Supabase client (null in demo mode).
 class Backend {
@@ -40,6 +73,8 @@ class CampusState {
   final List<Section> sections;
   final List<CampusLocation> locations;
   final Map<String, RoutePath> routes;
+  final List<Announcement> announcements; // newest first
+  final List<Activity> activity; // newest first
   final bool loading;
   final String? error;
 
@@ -47,6 +82,8 @@ class CampusState {
     this.sections = const [],
     this.locations = const [],
     this.routes = const {},
+    this.announcements = const [],
+    this.activity = const [],
     this.loading = false,
     this.error,
   });
@@ -57,6 +94,8 @@ class CampusState {
     List<Section>? sections,
     List<CampusLocation>? locations,
     Map<String, RoutePath>? routes,
+    List<Announcement>? announcements,
+    List<Activity>? activity,
     bool? loading,
     String? error,
     bool clearError = false,
@@ -65,6 +104,8 @@ class CampusState {
         sections: sections ?? this.sections,
         locations: locations ?? this.locations,
         routes: routes ?? this.routes,
+        announcements: announcements ?? this.announcements,
+        activity: activity ?? this.activity,
         loading: loading ?? this.loading,
         error: clearError ? null : (error ?? this.error),
       );
@@ -75,6 +116,13 @@ class CampusState {
   Section? sectionById(String id) {
     for (final s in sections) {
       if (s.id == id) return s;
+    }
+    return null;
+  }
+
+  CampusLocation? locationById(String id) {
+    for (final l in locations) {
+      if (l.id == id) return l;
     }
     return null;
   }
@@ -103,31 +151,53 @@ class CampusNotifier extends Notifier<CampusState> {
     final db = _db;
     if (db == null) return _seedDemo();
     Future.microtask(refresh);
-    // Realtime: notify when the admin adds a new location.
+    _listenLive(db);
+    return const CampusState(loading: true);
+  }
+
+  /// Live updates: every device refreshes and visitors get notified
+  /// when the admin changes a location or sends an announcement.
+  void _listenLive(SupabaseClient db) {
     try {
       final channel = db
-          .channel('public:locations')
+          .channel('campus-live')
           .onPostgresChanges(
             event: PostgresChangeEvent.insert,
             schema: 'public',
-            table: 'locations',
+            table: 'activity',
             callback: (payload) {
-              final name = payload.newRecord['name'];
-              NotificationService.show(
-                id: 3,
-                title: 'New location on campus',
-                body: name == null ? 'A new location was added.' : '$name was added.',
-              );
+              final a = Activity.fromMap(payload.newRecord);
               refresh();
+              if (_isAdmin || a.entity != 'location' || a.kind == 'removed') return;
+              NotificationService.show(
+                id: 10,
+                title: a.kind == 'added' ? 'New place on campus' : 'Location updated',
+                body: a.kind == 'added'
+                    ? '${a.name} was added. Tap to view.'
+                    : '${a.name} location has been updated. Tap to view the new location.',
+                payload: a.locationId == null ? null : 'location:${a.locationId}',
+              );
+            },
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'announcements',
+            callback: (payload) {
+              final a = Announcement.fromMap(payload.newRecord);
+              state = state.copyWith(announcements: [a, ...state.announcements]);
+              if (_isAdmin) return;
+              NotificationService.show(id: 11, title: a.title, body: a.body, payload: 'announcements');
             },
           )
           .subscribe();
       ref.onDispose(() => db.removeChannel(channel));
     } catch (_) {
-      // Realtime is optional.
+      // Realtime is optional; pull to refresh still works.
     }
-    return const CampusState(loading: true);
   }
+
+  bool get _isAdmin => ref.read(authProvider).isAdmin;
 
   // ---------- loading ----------
   Future<void> refresh() async {
@@ -135,23 +205,39 @@ class CampusNotifier extends Notifier<CampusState> {
     if (db == null) return;
     state = state.copyWith(loading: true, clearError: true);
     try {
-      final s = await db.from('sections').select().order('name');
-      final l = await db.from('locations').select().order('name');
-      final r = await db.from('routes').select();
+      final results = await Future.wait<dynamic>([
+        db.from('sections').select().order('name'),
+        db.from('locations').select().order('name'),
+        db.from('routes').select(),
+        db.from('announcements').select().order('created_at', ascending: false).limit(20),
+        db.from('activity').select().order('created_at', ascending: false).limit(15),
+      ]);
       final routes = <String, RoutePath>{};
-      for (final e in r as List) {
+      for (final e in results[2] as List) {
         final p = RoutePath.fromMap(e);
         routes[p.locationId] = p;
       }
+      int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
       state = state.copyWith(
-        sections: (s as List).map((e) => Section.fromMap(e)).toList(),
-        locations: (l as List).map((e) => CampusLocation.fromMap(e)).toList(),
+        sections: (results[0] as List).map((e) => Section.fromMap(e)).toList()
+          ..sort((a, b) => byName(a.name, b.name)),
+        locations: (results[1] as List).map((e) => CampusLocation.fromMap(e)).toList()
+          ..sort((a, b) => byName(a.name, b.name)),
         routes: routes,
+        announcements: (results[3] as List).map((e) => Announcement.fromMap(e)).toList(),
+        activity: (results[4] as List).map((e) => Activity.fromMap(e)).toList(),
         loading: false,
       );
     } catch (_) {
-      state = state.copyWith(loading: false, error: 'Could not load campus data. Pull down to retry.');
+      state = state.copyWith(
+          loading: false, error: 'Campus data could not load. Check your connection and pull down to retry.');
     }
+  }
+
+  /// Demo mode keeps its own activity log, like the database triggers do.
+  void _log(String kind, String entity, String name, [String? locationId]) {
+    final a = Activity(kind: kind, entity: entity, name: name, locationId: locationId, createdAt: DateTime.now());
+    state = state.copyWith(activity: [a, ...state.activity].take(15).toList());
   }
 
   // ---------- sections ----------
@@ -161,6 +247,7 @@ class CampusNotifier extends Notifier<CampusState> {
       await refresh();
     } else {
       state = state.copyWith(sections: [...state.sections, Section(id: _id(), name: name)]);
+      _log('added', 'section', name);
     }
   }
 
@@ -172,6 +259,7 @@ class CampusNotifier extends Notifier<CampusState> {
       state = state.copyWith(sections: [
         for (final s in state.sections) s.id == id ? Section(id: id, name: name) : s
       ]);
+      _log('updated', 'section', name);
     }
   }
 
@@ -180,12 +268,14 @@ class CampusNotifier extends Notifier<CampusState> {
       await _db!.from('sections').delete().eq('id', id);
       await refresh();
     } else {
+      final name = state.sectionById(id)?.name ?? 'Section';
       final gone = state.locationsIn(id).map((l) => l.id).toSet();
       state = state.copyWith(
         sections: state.sections.where((s) => s.id != id).toList(),
         locations: state.locations.where((l) => l.sectionId != id).toList(),
         routes: {...state.routes}..removeWhere((k, _) => gone.contains(k)),
       );
+      _log('removed', 'section', name);
     }
   }
 
@@ -221,6 +311,7 @@ class CampusNotifier extends Notifier<CampusState> {
           ? [...state.locations, saved]
           : [for (final l in state.locations) l.id == id ? saved : l],
     );
+    _log(existingId == null ? 'added' : 'updated', 'location', saved.name, id);
     return id;
   }
 
@@ -229,10 +320,12 @@ class CampusNotifier extends Notifier<CampusState> {
       await _db!.from('locations').delete().eq('id', id);
       await refresh();
     } else {
+      final name = state.locationById(id)?.name ?? 'Location';
       state = state.copyWith(
         locations: state.locations.where((l) => l.id != id).toList(),
         routes: {...state.routes}..remove(id),
       );
+      _log('removed', 'location', name);
     }
   }
 
@@ -248,6 +341,18 @@ class CampusNotifier extends Notifier<CampusState> {
       state = state.copyWith(
         routes: {...state.routes, locationId: RoutePath(locationId: locationId, waypoints: points)},
       );
+      _log('route', 'route', state.locationById(locationId)?.name ?? 'location', locationId);
+    }
+  }
+
+  // ---------- announcements ----------
+  Future<void> sendAnnouncement(String title, String body) async {
+    if (_db != null) {
+      await _db!.from('announcements').insert({'title': title, 'body': body});
+      await refresh();
+    } else {
+      final a = Announcement(id: _id(), title: title, body: body, createdAt: DateTime.now());
+      state = state.copyWith(announcements: [a, ...state.announcements]);
     }
   }
 
@@ -256,32 +361,10 @@ class CampusNotifier extends Notifier<CampusState> {
   String _id() => 'local-${DateTime.now().microsecondsSinceEpoch}-${_n++}';
 
   CampusState _seedDemo() {
-    final data = <String, List<List<Object>>>{
-      'Lecture Rooms': [
-        ['Lecture Room A-101', 'Block A', 'Ground Floor', 'A-101', 'Seats 80. Projector and AC.', 31.52075, 74.35885],
-        ['Lecture Room B-204', 'Block B', 'Floor 2', 'B-204', 'Seats 60. Smart board.', 31.52120, 74.35950],
-      ],
-      'Examination Halls': [
-        ['Main Examination Hall', 'Exam Block', 'Ground Floor', 'EH-1', 'Seats 300. Used for mid and final exams.', 31.52150, 74.35900],
-        ['Examination Hall 2', 'Exam Block', 'Floor 1', 'EH-2', 'Seats 120. Computer-based tests.', 31.52150, 74.35930],
-      ],
-      "Teachers' Offices": [
-        ["Dr. Ayesha Khan's Office", 'Block A', 'Floor 1', 'A-110', 'Head of Computer Science. Open 10:00-14:00.', 31.52085, 74.35860],
-        ["Prof. Bilal Ahmed's Office", 'Block B', 'Floor 1', 'B-105', 'Software Engineering faculty.', 31.52105, 74.35975],
-      ],
-      'Labs': [
-        ['Computer Lab 1', 'Block C', 'Ground Floor', 'C-001', '40 workstations. Programming labs.', 31.52000, 74.35940],
-        ['Networks Lab', 'Block C', 'Floor 1', 'C-102', 'Routers, switches and cabling bench.', 31.51985, 74.35975],
-      ],
-      'Facilities': [
-        ['Library', 'Library Building', 'Ground Floor', 'LIB', 'Reading hall and book issue desk.', 31.52030, 74.35840],
-        ['Cafeteria', 'Student Centre', 'Ground Floor', 'CAF', 'Open 08:00-17:00.', 31.52060, 74.35990],
-      ],
-    };
     final sections = <Section>[];
     final locations = <CampusLocation>[];
     final routes = <String, RoutePath>{};
-    data.forEach((secName, rows) {
+    sampleCampus.forEach((secName, rows) {
       final sec = Section(id: _id(), name: secName);
       sections.add(sec);
       for (final r in rows) {
@@ -297,14 +380,21 @@ class CampusNotifier extends Notifier<CampusState> {
           position: dest,
         );
         locations.add(loc);
-        final mid = LatLng(campusCenter.latitude, (campusGate.longitude + dest.longitude) / 2);
-        routes[loc.id] = RoutePath(
-          locationId: loc.id,
-          waypoints: [campusGate, campusCenter, mid, LatLng(dest.latitude, mid.longitude)],
-        );
+        routes[loc.id] = RoutePath(locationId: loc.id, waypoints: sampleRoute(dest));
       }
     });
-    return CampusState(sections: sections, locations: locations, routes: routes);
+    return CampusState(
+      sections: sections,
+      locations: locations,
+      routes: routes,
+      announcements: [
+        Announcement(
+          id: _id(),
+          title: 'Welcome to Campus Navigator',
+          body: 'Search any room, office or lab and get walking directions.',
+          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+        ),
+      ],
+    );
   }
 }
-

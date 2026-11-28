@@ -25,7 +25,13 @@ class NotificationService {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(),
       );
-      await _plugin.initialize(settings: settings);
+      await _plugin.initialize(
+        settings: settings,
+        onDidReceiveNotificationResponse: (r) {
+          final p = r.payload;
+          if (p != null && p.isNotEmpty) onTap?.call(p);
+        },
+      );
       await _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
@@ -38,13 +44,18 @@ class NotificationService {
     }
   }
 
-  static Future<void> show({required String title, required String body, int id = 0}) async {
+  /// Called with the payload when the user taps a notification,
+  /// e.g. `location:<id>` or `announcements`.
+  static void Function(String payload)? onTap;
+
+  static Future<void> show({required String title, required String body, int id = 0, String? payload}) async {
     if (!_ready) return;
     try {
       await _plugin.show(
         id: id,
         title: title,
         body: body,
+        payload: payload,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _channelId,

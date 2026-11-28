@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'admin/admin_home.dart';
 import 'user/user_home.dart';
 
-/// Routes by role: signed out -> login, admin -> dashboard, user -> dashboard.
+/// Routes by role: signed out -> sign in, admin -> admin, user -> directory.
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
@@ -15,7 +16,10 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     if (auth.loadingRole) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        backgroundColor: AppTheme.primary,
+        body: Center(child: BrandMark(size: 64)),
+      );
     }
     if (!auth.signedIn) return const AuthScreen();
     return auth.isAdmin ? const AdminHome() : const UserHome();
@@ -75,109 +79,163 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) {
     final cloud = ref.watch(campusProvider).isCloud;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 84,
-                      height: 84,
-                      decoration:
-                          const BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
-                      child: const Icon(Icons.explore, color: Colors.white, size: 48),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text('Campus Navigator',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold, color: AppTheme.primary)),
-                  const SizedBox(height: 6),
-                  Text(_signUp ? 'Create your account' : 'Sign in to continue',
-                      textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700)),
-                  const SizedBox(height: 24),
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration:
-                        const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email)),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _password,
-                    obscureText: _hide,
-                    onSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock),
-                      suffixIcon: IconButton(
-                        icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => _hide = !_hide),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The sign board.
+            Container(
+              color: AppTheme.primary,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 36),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const BrandMark(size: 56),
+                          const SizedBox(height: 28),
+                          Text('Campus Navigator',
+                              style: AppTheme.display(46, color: Colors.white, height: 0.95)),
+                          const SizedBox(height: 10),
+                          Text(AppTheme.tagline, style: AppTheme.display(24, color: AppTheme.accent, weight: FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Classrooms, exam halls, teachers\' offices and labs at $campusName, with walking directions.',
+                            style: TextStyle(
+                                fontSize: 16, height: 1.35, color: Colors.white.withValues(alpha: 0.75)),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
-                  ],
-                  if (_info != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_info!, style: TextStyle(color: Colors.green.shade800)),
-                  ],
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: _busy ? null : _submit,
-                    child: _busy
-                        ? const SizedBox(
-                            height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_signUp ? 'Sign up' : 'Sign in'),
-                  ),
-                  TextButton(
-                    onPressed: _busy ? null : () => setState(() => _signUp = !_signUp),
-                    child: Text(_signUp
-                        ? 'Already have an account? Sign in'
-                        : 'New here? Create an account'),
-                  ),
-                  const Row(children: [
-                    Expanded(child: Divider()),
-                    Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or')),
-                    Expanded(child: Divider()),
-                  ]),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: _busy
-                        ? null
-                        : () => _run(ref.read(authProvider.notifier).signInWithGoogle),
-                    icon: const Icon(Icons.g_mobiledata, size: 30),
-                    label: const Text('Continue with Google'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () => ref.read(authProvider.notifier).continueAsGuest(),
-                    child: const Text('Continue as guest'),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    cloud
-                        ? 'Connected to cloud database'
-                        : 'Demo mode · admin: $demoAdminEmail / $demoAdminPassword\nuser: $demoUserEmail / $demoUserPassword',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(_signUp ? 'Create your account' : 'Welcome back',
+                          style: AppTheme.display(30)),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                            labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _password,
+                        obscureText: _hide,
+                        onSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: _hide ? 'Show password' : 'Hide password',
+                            icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                            onPressed: () => setState(() => _hide = !_hide),
+                          ),
+                        ),
+                      ),
+                      if (_error != null) _Notice(text: _error!, error: true),
+                      if (_info != null) _Notice(text: _info!, error: false),
+                      const SizedBox(height: 18),
+                      FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: _busy
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                            : Text(_signUp ? 'Create account' : 'Sign in'),
+                      ),
+                      const SizedBox(height: 4),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                  _signUp = !_signUp;
+                                  _error = null;
+                                  _info = null;
+                                }),
+                        child: Text(_signUp
+                            ? 'Already have an account? Sign in'
+                            : 'New here? Create an account'),
+                      ),
+                      const SizedBox(height: 12),
+                      const Row(children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('or', style: TextStyle(color: AppTheme.muted)),
+                        ),
+                        Expanded(child: Divider()),
+                      ]),
+                      const SizedBox(height: 18),
+                      GoogleSignInButton(
+                        onPressed:
+                            _busy ? null : () => _run(ref.read(authProvider.notifier).signInWithGoogle),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _busy ? null : () => ref.read(authProvider.notifier).continueAsGuest(),
+                        child: const Text('Continue as guest'),
+                      ),
+                      if (!cloud) ...[
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Demo mode. Admin: $demoAdminEmail / $demoAdminPassword. '
+                          'Visitor: $demoUserEmail / $demoUserPassword.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  final String text;
+  final bool error;
+  const _Notice({required this.text, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = error ? const Color(0xFFC62828) : const Color(0xFF1F7A4D);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded, color: c, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: TextStyle(color: c, fontSize: 14, height: 1.3))),
+          ],
         ),
       ),
     );

@@ -92,12 +92,12 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
                     children: [
                       osmTiles(),
                       PolylineLayer(polylines: [
-                        Polyline(points: line, strokeWidth: 5, color: AppTheme.primary),
+                        routeLine(line),
                       ]),
                       MarkerLayer(markers: [
-                        pin(campusGate, Colors.green, Icons.door_front_door, size: 32),
+                        pin(campusGate, AppTheme.you, Icons.door_front_door, size: 32),
                         for (final p in _points) dot(p, AppTheme.accent),
-                        pin(dest, Colors.red, Icons.location_on),
+                        pin(dest, AppTheme.destination, Icons.location_on_rounded),
                       ]),
                     ],
                   ),
@@ -109,7 +109,7 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
                       child: Padding(
                         padding: EdgeInsets.all(10),
                         child: Text(
-                          'Tap the map to add waypoints, starting from the Main Gate (green).',
+                          'Tap the map to add waypoints, starting from the Main Gate (blue).',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13),
                         ),
@@ -172,4 +172,5 @@ class _RouteEditorScreenState extends ConsumerState<RouteEditorScreen> {
     );
   }
 }
+
 

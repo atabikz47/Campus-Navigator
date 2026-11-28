@@ -52,12 +52,68 @@ class CampusLocation {
         'lng': position.longitude,
       };
 
-  /// "Block A · Floor 1 · Room A-101"
+  /// "Block A, Floor 1, A-101"
   String get place => [
         if (building.isNotEmpty) building,
         if (floor.isNotEmpty) floor,
         if (room.isNotEmpty) room,
-      ].join(' · ');
+      ].join(', ');
+}
+
+/// A message the admin sends to everyone using the app.
+class Announcement {
+  final String id;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  const Announcement({required this.id, required this.title, required this.body, required this.createdAt});
+
+  factory Announcement.fromMap(Map<String, dynamic> m) => Announcement(
+        id: m['id'].toString(),
+        title: m['title'] as String,
+        body: (m['body'] ?? '') as String,
+        createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+      );
+}
+
+/// One change to the campus data, logged by database triggers.
+class Activity {
+  final String kind; // added | updated | removed | route
+  final String entity; // section | location | route
+  final String name;
+  final String? locationId;
+  final DateTime createdAt;
+  const Activity({
+    required this.kind,
+    required this.entity,
+    required this.name,
+    this.locationId,
+    required this.createdAt,
+  });
+
+  factory Activity.fromMap(Map<String, dynamic> m) => Activity(
+        kind: m['kind'] as String,
+        entity: m['entity'] as String,
+        name: m['name'] as String,
+        locationId: m['location_id']?.toString(),
+        createdAt: DateTime.tryParse(m['created_at']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+      );
+
+  String get text => switch (kind) {
+        'added' => entity == 'section' ? 'New section: $name' : '$name was added',
+        'removed' => entity == 'section' ? 'Section removed: $name' : '$name was removed',
+        'route' => 'Route to $name was updated',
+        _ => entity == 'section' ? 'Section renamed to $name' : '$name was updated',
+      };
+}
+
+/// "5 min ago", "3 h ago", "2 d ago".
+String timeAgo(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'Just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  return '${d.inDays} d ago';
 }
 
 /// Waypoints recorded by the admin, from the campus entrance to the destination.
