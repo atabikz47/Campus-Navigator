@@ -128,7 +128,8 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       await db.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'io.supabase.campusnavigator://login-callback/',
+        // Web returns to the page it started on; mobile uses the app deep link.
+        redirectTo: kIsWeb ? '${Uri.base.origin}/' : 'io.supabase.campusnavigator://login-callback/',
       );
       return _ok; // The auth listener loads the role when the redirect returns.
     } on AuthException catch (e) {
